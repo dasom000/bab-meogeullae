@@ -395,7 +395,7 @@
       } else fallback(full);
     };
     if (navigator.share) {
-      navigator.share({ title: '맛있는 ' + '일월화수목금토'.charAt(new Date().getDay()) + '요일', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
+      navigator.share({ title: '맛있는 ' + '일월화수목금토'.charAt(new Date().getDay()) + '요일!', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
     } else copy();
   }
   /* ── 영수증 이미지 만들기 (캔버스에 직접 그림) */

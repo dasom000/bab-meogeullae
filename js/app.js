@@ -395,7 +395,7 @@
       } else fallback(full);
     };
     if (navigator.share) {
-      navigator.share({ title: '맛있는 ' + '일월화수목금토'.charAt(new Date().getDay()) + '요일!', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
+      navigator.share({ title: '맛있는 ' + '일월화수목금토'.charAt(new Date().getDay()) + '요일', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
     } else copy();
   }
   /* ── 영수증 이미지 만들기 (캔버스에 직접 그림) */
@@ -468,42 +468,58 @@
       x.textAlign = 'center'; x.fillStyle = INK; x.font = '21px ' + DISPLAY;
       var fin = shared ? ['오늘 저녁은', '이걸로 정했어.'] : ['드디어 정했다.', '이제 만나기만 하면 돼.'];
       x.fillText(fin[0], W / 2, 488); x.fillText(fin[1], W / 2, 518);
-      return new Promise(function (ok) { c.toBlob(ok, 'image/png'); });
+      return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.92); });
     });
   }
   function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
   function dashed(x, a, b, y) { x.save(); x.strokeStyle = 'rgba(41,39,36,.4)'; x.lineWidth = 2; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(a, y); x.lineTo(b, y); x.stroke(); x.restore(); }
 
-  var imgBlob = null, imgUrl = null;
-  function fileName() { return 'bab-meogeullae-' + byId(st.current).name + '.png'; }
+  var imgBlob = null, imgData = null;
+  var UA = navigator.userAgent || '';
+  var IN_KAKAO = /KAKAOTALK/i.test(UA);
+  var IN_APP = IN_KAKAO || /NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(UA);
+  function fileName() { return 'bab-meogeullae-' + st.current + '.jpg'; }
   function saveImage() {
     toast('영수증 뽑는 중...');
     drawReceipt().then(function (blob) {
-      if (!blob) return toast('이미지를 못 만들었어. 다시 눌러줘.');
+      if (!blob) throw new Error('empty');
       imgBlob = blob;
-      if (imgUrl) URL.revokeObjectURL(imgUrl);
-      imgUrl = URL.createObjectURL(blob);
+      return new Promise(function (ok) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.readAsDataURL(blob); });
+    }).then(function (data) {
+      imgData = data;
       var old = document.querySelector('.modal'); if (old) old.remove();
+      var t = document.querySelector('.toast'); if (t) t.remove();
+      // 카톡·인스타 등 앱 안 브라우저는 다운로드가 막혀 있어서 '꾹 눌러 저장'으로 안내
+      var body = IN_APP
+        ? '<p class="hint"><b>이미지를 꾹 눌러서 저장해줘.</b><br>앱 안 브라우저에서는 저장 버튼이 막혀 있어.</p>' +
+          (IN_KAKAO ? '<button class="btn btn-sub" data-act="openExternal">다른 브라우저로 열기</button>' : '')
+        : '<p class="hint">안 되면 이미지를 꾹 눌러서 저장해.</p><button class="btn btn-main" data-act="downloadImg">' + G.image + '저장하기</button>';
       document.body.insertAdjacentHTML('beforeend',
         '<div class="modal" data-act="closeModal"><div class="img-modal">' +
-        '<img src="' + imgUrl + '" alt="오늘의 저녁 데이트 영수증">' +
-        '<p class="hint">안 되면 이미지를 꾹 눌러서 저장해.</p>' +
-        '<button class="btn btn-main" data-act="downloadImg">' + G.image + '저장하기</button>' +
+        '<img src="' + imgData + '" alt="오늘의 저녁 데이트 영수증">' + body +
         '<button class="text-btn" data-act="closeModal">닫기</button></div></div>');
-    });
+    }).catch(function () { toast('이미지를 못 만들었어. 다시 눌러줘.'); });
   }
   function downloadImage() {
     if (!imgBlob) return;
+    var direct = function () {
+      var a = document.createElement('a');
+      a.href = imgData; a.download = fileName();
+      document.body.appendChild(a); a.click(); a.remove();
+    };
     var file;
-    try { file = new File([imgBlob], fileName(), { type: 'image/png' }); } catch (e) { file = null; }
-    // 휴대폰: 공유 시트의 '이미지 저장' / 그 외: 바로 다운로드
+    try { file = new File([imgBlob], fileName(), { type: 'image/jpeg' }); } catch (e) { file = null; }
+    // 휴대폰: 공유 시트 → '이미지 저장' / 안 되면 바로 다운로드
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file] }).catch(function () {});
+      navigator.share({ files: [file] }).catch(function (e) { if (!e || e.name !== 'AbortError') direct(); });
       return;
     }
-    var a = document.createElement('a');
-    a.href = imgUrl; a.download = fileName();
-    document.body.appendChild(a); a.click(); a.remove();
+    direct();
+  }
+  function openExternal() {
+    var url = location.href.split('#')[0];
+    if (st.current && !shared) url = resultUrl();
+    location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
   }
 
   function fallback(text) {
@@ -587,6 +603,7 @@
     if (d.act === 'share') return share();
     if (d.act === 'saveImg') return saveImage();
     if (d.act === 'downloadImg') return downloadImage();
+    if (d.act === 'openExternal') return openExternal();
     if (d.act === 'restart') {
       if (shared) { shared = null; try { history.replaceState(null, '', location.pathname); } catch (er) { /* noop */ } }
       clearSave(); st = INITIAL(); lastStep = 'done'; return render();

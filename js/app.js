@@ -296,7 +296,7 @@
       var bc = '1101001011101001101011010011101'.split('').map(function (b) { return '<i style="width:' + (b === '1' ? 2 : 1) + 'px;opacity:' + (b === '1' ? 1 : 0.5) + '"></i>'; }).join('');
       return '<div class="done screen"><div class="confetti" id="confetti" aria-hidden="true"></div>' +
         '<div class="slot"></div><div class="receipt-clip"><div class="receipt">' +
-          '<div class="r-head"><div><small>WHAT\'S FOR DINNER?</small><h2>오늘의 식사 약속</h2></div><div class="thumb">' + m.svg + '</div></div>' +
+          '<div class="r-head"><div><small>WHAT\'S FOR DINNER?</small><h2>오늘의 저녁 데이트</h2></div><div class="thumb">' + m.svg + '</div></div>' +
           '<div class="r-cut"></div><dl>' + dl + '</dl><div class="r-cut"></div>' +
           '<div class="barcode" aria-hidden="true">' + bc + '</div>' +
         '</div></div>' +
@@ -387,13 +387,15 @@
   function share() {
     if (!/^https?:/.test(location.protocol)) return toast('사이트에 올린 주소에서만 링크가 만들어져.');
     var url = resultUrl();
+    var text = '오늘의 저녁 데이트\n메뉴 : ' + byId(st.current).name;
     var copy = function () {
+      var full = text + '\n' + url;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(function () { toast('링크 복사했어.'); }, function () { fallback(url); });
-      } else fallback(url);
+        navigator.clipboard.writeText(full).then(function () { toast('링크 복사했어.'); }, function () { fallback(full); });
+      } else fallback(full);
     };
     if (navigator.share) {
-      navigator.share({ title: '밥 먹을래?', url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
+      navigator.share({ title: '밥 먹을래?', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
     } else copy();
   }
   /* ── 영수증 이미지 만들기 (캔버스에 직접 그림) */
@@ -434,7 +436,7 @@
       // 머리
       x.textBaseline = 'alphabetic';
       x.fillStyle = 'rgba(41,39,36,.5)'; x.font = '700 10px ' + SANS; x.fillText("WHAT'S FOR DINNER?", L + 20, T + 30);
-      x.fillStyle = INK; x.font = '22px ' + DISPLAY; x.fillText('오늘의 식사 약속', L + 20, T + 58);
+      x.fillStyle = INK; x.font = '22px ' + DISPLAY; x.fillText('오늘의 저녁 데이트', L + 20, T + 58);
       if (food) x.drawImage(food, R - 70, T + 8, 58, 58);
       dashed(x, L + 20, R - 20, T + 82);
       // 항목
@@ -484,7 +486,7 @@
       var old = document.querySelector('.modal'); if (old) old.remove();
       document.body.insertAdjacentHTML('beforeend',
         '<div class="modal" data-act="closeModal"><div class="img-modal">' +
-        '<img src="' + imgUrl + '" alt="오늘의 식사 약속 영수증">' +
+        '<img src="' + imgUrl + '" alt="오늘의 저녁 데이트 영수증">' +
         '<p class="hint">안 되면 이미지를 꾹 눌러서 저장해.</p>' +
         '<button class="btn btn-main" data-act="downloadImg">' + G.image + '저장하기</button>' +
         '<button class="text-btn" data-act="closeModal">닫기</button></div></div>');
